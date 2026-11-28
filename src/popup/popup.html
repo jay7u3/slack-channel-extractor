@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slack Channel Extractor</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-brand">
+        <img src="../../icons/icon48.png" alt="" class="brand-icon" width="26" height="26" />
+        <div>
+          <h1 class="brand-title">Slack Channel Extractor</h1>
+          <p class="brand-sub">Export CSV &amp; JSON</p>
+        </div>
+      </div>
+      <span id="statusBadge" class="badge badge-neutral">Analyse…</span>
+    </header>
+
+    <main class="content">
+      <!-- Carte contexte Slack -->
+      <section id="contextCard" class="card context-card">
+        <div id="contextDetected" class="context-detected hidden">
+          <div class="context-row">
+            <span class="channel-pill">
+              <span class="channel-hash">#</span>
+              <span id="channelNameText">canal</span>
+            </span>
+            <code id="channelIdText" class="code-pill">C00000000</code>
+          </div>
+          <div class="context-meta">
+            <span id="workspaceNameText">Workspace Slack</span>
+            <span class="dot">•</span>
+            <span id="authStatusText" class="auth-ok">Session active</span>
+          </div>
+        </div>
+
+        <div id="contextEmpty" class="context-empty">
+          <p class="empty-title">Aucun canal Slack détecté</p>
+          <p class="empty-desc">
+            Ouvrez un canal sur <strong>app.slack.com</strong> ou indiquez un ID de canal dans les options avancées.
+          </p>
+        </div>
+      </section>
+
+      <!-- Format d'export -->
+      <section class="section">
+        <label class="section-label">Format d'export</label>
+        <div class="segmented" role="radiogroup" aria-label="Format d'export">
+          <button type="button" class="seg-btn active" data-format="csv" id="btnFormatCsv">
+            CSV <span class="seg-hint">Tableur / Excel</span>
+          </button>
+          <button type="button" class="seg-btn" data-format="json" id="btnFormatJson">
+            JSON <span class="seg-hint">Structuré</span>
+          </button>
+        </div>
+
+        <div id="csvOptionsRow" class="inline-field">
+          <label for="csvDelimiter" class="field-label">Séparateur CSV</label>
+          <select id="csvDelimiter" class="select-input">
+            <option value=",">Virgule ( , ) — standard</option>
+            <option value=";">Point-virgule ( ; ) — Excel FR</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Options principales -->
+      <section class="section">
+        <label class="section-label">Options d'extraction</label>
+        <div class="checkbox-list">
+          <label class="checkbox-item">
+            <input type="checkbox" id="optIncludeThreads" checked />
+            <span>Inclure les fils de discussion (threads)</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="optResolveUsers" checked />
+            <span>Résoudre les noms et emails utilisateurs</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="optSortOldest" checked />
+            <span>Trier du plus ancien au plus récent</span>
+          </label>
+        </div>
+
+        <div class="date-grid">
+          <div class="field">
+            <label for="optDateFrom" class="field-label">Du (optionnel)</label>
+            <input type="date" id="optDateFrom" class="text-input" />
+          </div>
+          <div class="field">
+            <label for="optDateTo" class="field-label">Au (optionnel)</label>
+            <input type="date" id="optDateTo" class="text-input" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Options avancées -->
+      <details class="advanced-box" id="advancedBox">
+        <summary class="advanced-summary">Options avancées</summary>
+        <div class="advanced-body">
+          <div class="field">
+            <label for="optMode" class="field-label">Méthode d'extraction</label>
+            <select id="optMode" class="select-input">
+              <option value="api">API Slack (complet — recommandé)</option>
+              <option value="dom">Scroll DOM (mode secours)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="optMaxMessages" class="field-label">Limite de messages (vide = tous)</label>
+            <input type="number" id="optMaxMessages" class="text-input" min="1" placeholder="Ex : 1000" />
+          </div>
+          <div class="field">
+            <label for="optManualChannel" class="field-label">ID de canal manuel (optionnel)</label>
+            <input type="text" id="optManualChannel" class="text-input" placeholder="Ex : C0123456789" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="optManualToken" class="field-label">Token Slack manuel (optionnel)</label>
+            <input type="password" id="optManualToken" class="text-input" placeholder="xoxc-..., xoxp-... ou xoxb-..." autocomplete="off" />
+          </div>
+        </div>
+      </details>
+
+      <!-- Zone de progression -->
+      <section id="progressPanel" class="panel panel-progress hidden">
+        <div class="progress-head">
+          <span id="progressDetail" class="progress-detail">Extraction en cours…</span>
+          <button type="button" id="btnCancel" class="btn-link-danger">Annuler</button>
+        </div>
+        <div class="progress-bar-track">
+          <div id="progressBarFill" class="progress-bar-fill indeterminate"></div>
+        </div>
+        <div class="progress-stats">
+          <span>Messages : <strong id="statMessages">0</strong></span>
+          <span>Threads : <strong id="statThreads">0</strong></span>
+          <span>Utilisateurs : <strong id="statUsers">0</strong></span>
+        </div>
+      </section>
+
+      <!-- Zone résultat -->
+      <section id="resultPanel" class="panel panel-success hidden">
+        <div class="panel-header">
+          <strong id="resultTitle">Extraction terminée</strong>
+          <button type="button" id="btnDismissResult" class="btn-icon-close" title="Fermer">×</button>
+        </div>
+        <p id="resultSummary" class="panel-text"></p>
+        <div class="quick-downloads">
+          <button type="button" id="btnRedownloadCsv" class="btn-secondary">Télécharger CSV</button>
+          <button type="button" id="btnRedownloadJson" class="btn-secondary">Télécharger JSON</button>
+        </div>
+      </section>
+
+      <!-- Zone erreur -->
+      <section id="errorPanel" class="panel panel-error hidden">
+        <div class="panel-header">
+          <strong id="errorTitle">Erreur</strong>
+          <button type="button" id="btnDismissError" class="btn-icon-close" title="Fermer">×</button>
+        </div>
+        <p id="errorMessage" class="panel-text"></p>
+      </section>
+
+      <!-- Bouton principal -->
+      <div class="actions">
+        <button type="button" id="btnExtract" class="btn-primary" disabled>
+          Extraire et télécharger
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

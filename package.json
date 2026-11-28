@@ -1,0 +1,10 @@
+{
+  "name": "slack-channel-extractor",
+  "version": "1.0.0",
+  "description": "Extension Google Chrome pour extraire tous les messages d'un canal Slack en CSV ou JSON.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
